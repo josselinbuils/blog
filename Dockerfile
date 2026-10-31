@@ -11,7 +11,10 @@ WORKDIR blog
 ARG HTTP_PREFIX
 ENV HTTP_PREFIX $HTTP_PREFIX
 
-RUN git fetch --unshallow && \
+# BuildKit leaves the context's .git out: the history is cloned again.
+RUN git clone --bare https://github.com/josselinbuils/blog.git .git && \
+    git config --local --bool core.bare false && \
+    git reset -q HEAD -- . && \
     yarn install --emoji --frozen-lockfile --no-progress && \
     NODE_ENV=production yarn build
 
