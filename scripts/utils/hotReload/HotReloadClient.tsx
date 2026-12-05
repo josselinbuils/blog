@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import React from 'react';
-import type { HotReloadAction } from './HotReloadAction';
+
+import type { HotReloadAction } from './HotReloadAction.ts';
 
 export const HotReloadClient: FC = () => {
   function watchDevServer(): void {
@@ -10,14 +10,14 @@ export const HotReloadClient: FC = () => {
     socket.onopen = () =>
       socket.send(
         JSON.stringify({
-          type: 'setClientPathname',
           payload: { pathname: window.location.pathname },
-        } as HotReloadAction),
+          type: 'setClientPathname',
+        }),
       );
 
     socket.onmessage = ({ data }) => {
       try {
-        const action = JSON.parse(data) as HotReloadAction;
+        const action = JSON.parse(data as string) as HotReloadAction;
 
         switch (action.type) {
           case 'message':
@@ -45,6 +45,7 @@ export const HotReloadClient: FC = () => {
 
   return (
     <script
+      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- Static script
       dangerouslySetInnerHTML={{
         __html: `window.watchDevServer = ${watchDevServer.toString()};  window.watchDevServer();`,
       }}

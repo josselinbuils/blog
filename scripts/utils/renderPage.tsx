@@ -1,15 +1,20 @@
-import { minify } from 'html-minifier';
 import type { ReactNode } from 'react';
-import React from 'react';
-import ReactDOMServer from 'react-dom/server';
-import type { HashedAsset } from './generateHashedAsset';
-import { HotReloadClient } from './hotReload/HotReloadClient';
 
-export function renderPage(content: ReactNode, assets: HashedAsset[]): string {
+import { minify } from 'html-minifier-terser';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import type { HashedAsset } from './generateHashedAsset.ts';
+
+import { HotReloadClient } from './hotReload/HotReloadClient.tsx';
+
+export async function renderPage(
+  content: ReactNode,
+  assets: HashedAsset[],
+): Promise<string> {
   const rendered = assets.reduce(
     (markup, { fromRelativeURL, toRelativeURL }) =>
-      markup.replace(new RegExp(fromRelativeURL, 'g'), toRelativeURL),
-    `<!DOCTYPE html>${ReactDOMServer.renderToStaticMarkup(
+      markup.replaceAll(fromRelativeURL, toRelativeURL),
+    `<!DOCTYPE html>${renderToStaticMarkup(
       <>
         {process.env.NODE_ENV === 'development' && <HotReloadClient />}
         {content}
@@ -18,9 +23,6 @@ export function renderPage(content: ReactNode, assets: HashedAsset[]): string {
   );
 
   return process.env.NODE_ENV === 'production'
-    ? minify(rendered, {
-        collapseWhitespace: true,
-        minifyCSS: true,
-      })
+    ? minify(rendered, { collapseWhitespace: true, minifyCSS: true })
     : rendered;
 }

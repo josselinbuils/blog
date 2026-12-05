@@ -1,7 +1,23 @@
 # blog
 
-## Run dev container
+Static blog, rendered with React on Node.js and served by nginx.
+
+## Development
+
+Requires Node.js 26.14 or later (see `.nvmrc`) and pnpm, whose version comes from `packageManager` in `package.json`.
 
 ```bash
-docker stop $(docker ps -a -q) && docker rm $(docker ps -a -q) && docker build --tag blog:latest . && docker run --env HTTP_PREFIX=/blog --publish 3000:3000 --detach --name blog blog:latest
+pnpm install
+pnpm dev     # http://localhost:3000, pages rebuilt and reloaded on change
+pnpm build   # dist/, minified when NODE_ENV=production
+pnpm lint
+```
+
+Node.js runs the TypeScript, SCSS module and Markdown sources directly through the hooks of `loaders/`.
+
+## Docker
+
+```bash
+docker build --build-arg HTTP_PREFIX=/blog --tag blog .
+docker run --publish 3000:3000 blog
 ```

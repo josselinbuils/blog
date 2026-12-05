@@ -1,16 +1,16 @@
+import type { FC, ImgHTMLAttributes, JSX } from 'react';
+
 import cn from 'classnames';
-import type { FC, ImgHTMLAttributes, ReactNode } from 'react';
-import React from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { getURL } from '../../utils/getURL';
-import { withCSS } from '../CSSCollector/withCSS';
-import { Head } from '../Head/Head';
-import { Highlight } from './Hightlight/Hightlight';
+
+import { getURL } from '../../utils/getURL.ts';
+import { withCSS } from '../withCSS/withCSS.tsx';
+import { Highlight } from './Hightlight/Hightlight.tsx';
 import styles, { cssMetadata } from './Markdown.module.scss';
 
-const components = {
-  a: ({ children, href }: { children: ReactNode; href: string }) =>
+const components: Components = {
+  a: ({ children, href = '' }) =>
     href.startsWith('/') ? (
       <a href={getURL(href)}>{children}</a>
     ) : (
@@ -18,48 +18,30 @@ const components = {
         {children}
       </a>
     ),
-  code({
-    className,
-    children,
-  }: {
-    className: string | undefined;
-    children: string[];
-  }) {
-    const language = /language-(\w+)/.exec(className || '')?.[1];
+  code({ children, className }) {
+    const language = /language-(\w+)/.exec(className ?? '')?.[1];
 
-    return language ? (
-      <Highlight
-        code={String(children).replace(/\n$/, '')}
-        language={language}
-      />
+    // The content of a code block is a single text node
+    return language !== undefined && typeof children === 'string' ? (
+      <Highlight code={children.replace(/\n$/, '')} language={language} />
     ) : (
       <code>{children}</code>
     );
   },
-  img: ({ alt: options, src }: { alt: string; src: string }) => {
-    let props = { alt: options } as ImgHTMLAttributes<HTMLImageElement>;
-
-    src = getURL(src);
+  // The alt text can hold the attributes of the image, as JSON. React preloads
+  // the images that are not lazy loaded.
+  img: ({ alt: options = '', src }) => {
+    let props: ImgHTMLAttributes<HTMLImageElement> = { alt: options };
 
     try {
-      props = JSON.parse(options);
-    } catch (e) {
-      // Ignored
+      props = JSON.parse(options) as ImgHTMLAttributes<HTMLImageElement>;
+    } catch {
+      // Not JSON
     }
     // TODO manage srcSet and base url
+    const url = typeof src === 'string' ? getURL(src) : undefined;
 
-    const { alt, loading } = props;
-
-    return (
-      <>
-        {loading !== 'lazy' && (
-          <Head>
-            <link rel="preload" href={src} as="image" />
-          </Head>
-        )}
-        <img alt={alt} src={src} {...props} />
-      </>
-    );
+    return <img alt={props.alt} src={url} {...props} />;
   },
 };
 
@@ -70,13 +52,9 @@ interface Props {
 }
 
 export const Markdown: FC<Props> = withCSS<Props>(
-  ({ children, className, tag: MarkdownTag = 'div', ...forwardedProps }) => (
+  ({ children, className, tag: MarkdownTag = 'div' }) => (
     <MarkdownTag className={cn(styles.markdown, className)}>
-      <ReactMarkdown
-        components={components as any}
-        remarkPlugins={[remarkGfm]}
-        {...forwardedProps}
-      >
+      <ReactMarkdown components={components} remarkPlugins={[remarkGfm]}>
         {children}
       </ReactMarkdown>
     </MarkdownTag>

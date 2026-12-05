@@ -1,2 +1,7 @@
+**/node_modules
+.git
+.github
+.husky
 dist
-node_modules
+Dockerfile
+.dockerignore

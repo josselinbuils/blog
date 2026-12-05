@@ -1,7 +1,7 @@
-import childProcess from 'child_process';
-import path from 'path';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime.js';
+import childProcess from 'node:child_process';
+import path from 'node:path';
 
 dayjs.extend(relativeTime);
 
@@ -12,13 +12,15 @@ export function getPostHistory(filename: string): {
 }[] {
   try {
     return childProcess
-      .execSync(
-        `git log --follow --no-merges --name-only --format="%H %at %s" -p ${path.join(
-          process.cwd(),
-          'src/posts',
-          filename,
-        )}`,
-      )
+      .execFileSync('git', [
+        'log',
+        '--follow',
+        '--no-merges',
+        '--name-only',
+        '--format=%H %at %s',
+        '-p',
+        path.join(process.cwd(), 'src/posts', filename),
+      ])
       .toString()
       .trim()
       .split('\n')
@@ -26,13 +28,11 @@ export function getPostHistory(filename: string): {
         (line) => /^[a-z0-9]{40} \d+/.test(line) && line.includes('#post'),
       )
       .map((line) => {
-        const result = line.split(' ');
+        const [commitHash = '', timestamp = '', ...subject] = line.split(' ');
         return {
-          commitDate: dayjs(parseInt(result[1], 10) * 1000).format(
-            'MMM D, YYYY',
-          ),
-          commitHash: result[0],
-          commitSubject: result.slice(2).join(' ').split(' #post')[0],
+          commitDate: dayjs(Number(timestamp) * 1000).format('MMM D, YYYY'),
+          commitHash,
+          commitSubject: subject.join(' ').split(' #post')[0] ?? '',
         };
       });
   } catch (error) {

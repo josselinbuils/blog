@@ -1,38 +1,43 @@
-import path from 'path';
-import { glob } from 'glob';
-import type { ReactNode } from 'react';
-import React from 'react';
+import type { FC, ReactNode } from 'react';
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import url from 'node:url';
 
 const pagesDir = path.join(process.cwd(), 'src/pages');
 
 export interface Page {
-  absolutePath: string;
   factory: () => Promise<ReactNode>;
   slug: string;
 }
 
+interface PageModule {
+  default: FC<any>;
+  getPageProps: (slug: string) => Promise<object>;
+  getPageSlugs: () => Promise<string[]>;
+}
+
 export async function getPages(): Promise<Page[]> {
-  const pageFiles = await glob(`*.tsx`, {
-    absolute: true,
-    cwd: pagesDir,
-    nodir: true,
-  });
+  const pageURLs = (await Array.fromAsync(fs.glob('*.tsx', { cwd: pagesDir })))
+    .toSorted()
+    .map((filename) => url.pathToFileURL(path.join(pagesDir, filename)).href);
 
-  const pageSlugPromises = pageFiles.map(async (filename) => {
-    const { getPageSlugs } = await import(filename);
-    const slugs = await getPageSlugs();
-    return slugs.map((slug: string) => ({ filename, slug }));
-  });
+  const pages = await Promise.all(
+    pageURLs.map(async (pageURL) => {
+      const { getPageSlugs } = (await import(pageURL)) as PageModule;
+      const slugs = await getPageSlugs();
 
-  const pageSlugs = (await Promise.all(pageSlugPromises)).flat();
-
-  return pageSlugs.map(({ filename, slug }) => {
-    // Prevents keeping the context because of filename
-    async function factory() {
-      const { default: Component, getPageProps } = await import(filename);
-      const props = await getPageProps(slug);
-      return <Component {...props} />;
-    }
-    return { absolutePath: filename, factory, slug };
-  });
+      return slugs.map((slug) => ({
+        // Imported again on each build, to get the changes in development
+        async factory() {
+          const { default: Component, getPageProps } = (await import(
+            pageURL
+          )) as PageModule;
+          return <Component {...await getPageProps(slug)} />;
+        },
+        slug,
+      }));
+    }),
+  );
+  return pages.flat();
 }

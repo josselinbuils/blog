@@ -1,39 +1,37 @@
-import path from 'path';
-import { ExecQueue } from '@josselinbuils/utils/ExecQueue.js';
-import chalk from 'chalk';
-import chokidar from 'chokidar';
-import fs from 'fs-extra';
+import { watch } from 'chokidar';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { styleText } from 'node:util';
 import { type ServerOptions, WebSocketServer } from 'ws';
-import paths from '../../../paths.json' assert { type: 'json' };
-import type { HashedAsset } from '../generateHashedAsset';
-import { generateHashedAsset } from '../generateHashedAsset';
-import { generateHashedAssets } from '../generateHashedAssets';
-import type { Page } from '../getPages';
-import { getPages } from '../getPages';
-import { renderPage } from '../renderPage';
-import type { HotReloadAction } from './HotReloadAction';
+
+import type { HotReloadAction } from './HotReloadAction.ts';
+
+import paths from '../../../paths.json' with { type: 'json' };
+import {
+  generateHashedAsset,
+  type HashedAsset,
+} from '../generateHashedAsset.ts';
+import { generateHashedAssets } from '../generateHashedAssets.ts';
+import { getPages, type Page } from '../getPages.tsx';
+import { renderPage } from '../renderPage.tsx';
 
 const distAbsolutePath = path.join(process.cwd(), paths.DIST_DIR);
 
 export class HotReloadServer extends WebSocketServer {
-  private assets = [] as HashedAsset[];
-  private readonly clientPathnames = [] as string[];
-  private readonly execQueue = new ExecQueue();
-  private pages = [] as Page[];
+  private assets: HashedAsset[] = [];
+  private readonly clientPathnames: string[] = [];
+  private pages: Page[] = [];
+  private queue = Promise.resolve();
 
   constructor(options: ServerOptions) {
     super(options);
 
-    const { execQueue, reloadAsset, reloadSourceFile, tryToBuildPage } = this;
-
-    this.reloadAsset = execQueue.makeSync(reloadAsset.bind(this));
-    this.reloadSourceFile = execQueue.makeSync(reloadSourceFile.bind(this));
-    this.tryToBuildPage = execQueue.makeSync(tryToBuildPage.bind(this));
-
     this.on('connection', (client) => {
-      client.on('message', (data: string) => {
+      client.on('message', (data) => {
         try {
-          const action = JSON.parse(data) as HotReloadAction;
+          const action = JSON.parse(
+            (data as Buffer).toString(),
+          ) as HotReloadAction;
 
           if (action.type === 'setClientPathname') {
             const { clientPathnames } = this;
@@ -45,81 +43,86 @@ export class HotReloadServer extends WebSocketServer {
               clientPathnames.splice(clientPathnames.indexOf(pathname), 1);
             });
           }
-        } catch (error: any) {
-          console.error(`Unable to parse client message: ${error.stack}`);
+        } catch (error) {
+          console.error('Unable to parse client message:', error);
         }
       });
     });
 
-    this.execQueue.enqueue(async () => {
+    void this.enqueue(async () => {
       const startTime = Date.now();
 
       console.log('Build core...');
 
-      await fs.emptyDirSync(distAbsolutePath);
+      await fs.rm(distAbsolutePath, { force: true, recursive: true });
       this.assets = await generateHashedAssets();
       this.pages = await getPages();
 
-      const chokidarOptions = { cwd: process.cwd(), ignoreInitial: true };
+      const watchOptions = { cwd: process.cwd(), ignoreInitial: true };
+      const reloadAsset = (filePath: string) => {
+        void this.enqueue(() => this.reloadAsset(filePath));
+      };
+      const reloadSourceFile = (filePath: string) => {
+        void this.enqueue(() => this.reloadSourceFile(filePath));
+      };
 
-      ['add', 'change', 'unlink'].forEach((eventName) => {
-        chokidar
-          .watch(paths.PUBLIC_DIR, chokidarOptions)
-          .on(eventName, this.reloadAsset);
+      watch(paths.PUBLIC_DIR, watchOptions)
+        .on('add', reloadAsset)
+        .on('change', reloadAsset)
+        .on('unlink', reloadAsset);
 
-        chokidar
-          .watch(paths.SRC_DIR, chokidarOptions)
-          .on(eventName, this.reloadSourceFile);
-      });
+      watch(paths.SRC_DIR, watchOptions)
+        .on('add', reloadSourceFile)
+        .on('change', reloadSourceFile)
+        .on('unlink', reloadSourceFile);
 
-      console.log(
-        chalk.green('Build success'),
-        `${Math.round(Date.now() - startTime) / 1000}s`,
-      );
+      logSuccess(startTime);
     });
   }
 
-  async tryToBuildPage(url: string): Promise<boolean> {
-    const requestedSlug = url.slice(1);
-    const page = this.pages.find(({ slug }) => slug === requestedSlug);
+  tryToBuildPage(pathname: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      const page = this.pages.find(({ slug }) => `/${slug}` === pathname);
 
-    if (page === undefined) {
-      return false;
-    }
-
-    try {
-      await this.buildPage(page);
-      return true;
-    } catch {
-      return false;
-    }
+      if (page === undefined) {
+        return false;
+      }
+      return this.buildPage(page);
+    });
   }
 
-  private async buildPage({ factory, slug }: Page): Promise<void> {
+  private async buildPage({ factory, slug }: Page): Promise<boolean> {
     const startTime = Date.now();
 
     console.log(`Build page: /${slug}`);
 
     try {
-      await fs.outputFile(
+      await fs.writeFile(
         path.join(distAbsolutePath, `${slug || 'index'}.html`),
-        renderPage(await factory(), this.assets),
-        'utf8',
+        await renderPage(await factory(), this.assets),
       );
-
-      console.log(
-        chalk.green('Build success'),
-        `${Math.round(Date.now() - startTime) / 1000}s`,
-      );
-
+      logSuccess(startTime);
       this.sendToClients({
-        type: 'reloadPage',
         payload: { pathname: `/${slug}` },
+        type: 'reloadPage',
       });
-    } catch (error: any) {
-      console.error(chalk.red(`Build error: ${error.stack}`));
-      this.sendToClients(`build error:\n\n${error.stack}`);
+      return true;
+    } catch (error) {
+      const stack = error instanceof Error ? error.stack : String(error);
+      console.error(styleText('red', `Build error: ${stack}`));
+      this.sendToClients(`build error:\n\n${stack}`);
+      return false;
     }
+  }
+
+  /** Runs the tasks one after the other. */
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
   }
 
   private getUniquePathnames(): string[] {
@@ -130,16 +133,17 @@ export class HotReloadServer extends WebSocketServer {
     const asset = this.assets.find(({ fromRelativeURL }) =>
       relativeFilePath.endsWith(fromRelativeURL),
     );
+
     if (asset !== undefined) {
       const { toRelativeURL } = asset;
 
-      await fs.remove(path.join(distAbsolutePath, toRelativeURL));
+      await fs.rm(path.join(distAbsolutePath, toRelativeURL), { force: true });
       this.assets.splice(this.assets.indexOf(asset), 1);
 
       console.log(`Removed ${path.join(paths.DIST_DIR, toRelativeURL)}`);
     }
 
-    if (await fs.pathExists(relativeFilePath)) {
+    if (await exists(relativeFilePath)) {
       const newAsset = await generateHashedAsset(
         path.join(process.cwd(), relativeFilePath),
       );
@@ -150,38 +154,46 @@ export class HotReloadServer extends WebSocketServer {
       );
     }
 
-    this.getUniquePathnames().forEach((pathname) => {
-      this.sendToClients({
-        type: 'reloadPage',
-        payload: { pathname },
-      });
-    });
+    for (const pathname of this.getUniquePathnames()) {
+      this.sendToClients({ payload: { pathname }, type: 'reloadPage' });
+    }
   }
 
   private async reloadSourceFile(relativeFilePath: string): Promise<void> {
-    const absoluteFilePath = path.join(process.cwd(), relativeFilePath);
-
-    if (await fs.pathExists(relativeFilePath)) {
-      (global as any).clearFileCache(absoluteFilePath);
-    }
+    globalThis.clearFileCache?.(path.join(process.cwd(), relativeFilePath));
 
     for (const pathname of this.getUniquePathnames()) {
-      const page = this.pages.find(({ slug }) => slug === pathname.slice(1));
+      const page = this.pages.find(({ slug }) => `/${slug}` === pathname);
 
       if (page !== undefined) {
-        // eslint-disable-next-line no-await-in-loop
         await this.buildPage(page);
       }
     }
   }
 
-  private sendToClients(data: string | HotReloadAction): void {
+  private sendToClients(data: HotReloadAction | string): void {
     const message = JSON.stringify(
-      typeof data === 'string' ? { type: 'message', payload: data } : data,
+      typeof data === 'string' ? { payload: data, type: 'message' } : data,
     );
 
-    [...this.clients]
-      .filter((client) => client.readyState === client.OPEN)
-      .forEach((client) => client.send(message));
+    for (const client of this.clients) {
+      if (client.readyState === client.OPEN) {
+        client.send(message);
+      }
+    }
   }
+}
+
+async function exists(filePath: string): Promise<boolean> {
+  return fs.access(filePath).then(
+    () => true,
+    () => false,
+  );
+}
+
+function logSuccess(startTime: number): void {
+  console.log(
+    styleText('green', 'Build success'),
+    `${(Date.now() - startTime) / 1000}s`,
+  );
 }

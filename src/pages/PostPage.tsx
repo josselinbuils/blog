@@ -1,11 +1,12 @@
 import type { FC } from 'react';
-import React from 'react';
-import type { BlogPost } from '../BlogPost';
-import { Page } from '../components/Page/Page';
-import { Post } from '../components/Post/Post';
-import { getBlogPosts } from '../utils/getBlogPosts';
-import { getPostFiles } from '../utils/getPostFiles';
-import { getPostSlug } from '../utils/getPostSlug';
+
+import type { BlogPost } from '../BlogPost.ts';
+
+import { Page } from '../components/Page/Page.tsx';
+import { Post } from '../components/Post/Post.tsx';
+import { getBlogPosts } from '../utils/getBlogPosts.ts';
+import { getPostFiles } from '../utils/getPostFiles.ts';
+import { getPostSlug } from '../utils/getPostSlug.ts';
 
 interface Props {
   post: BlogPost;

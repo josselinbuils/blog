@@ -1,7 +1,9 @@
-import path from 'path';
-import { glob } from 'glob';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 export async function getPostFiles(): Promise<string[]> {
   const postsDir = path.join(process.cwd(), 'src/posts');
-  return glob(`**/*.md`, { cwd: postsDir, nodir: true });
+  return (
+    await Array.fromAsync(fs.glob('**/*.md', { cwd: postsDir }))
+  ).toSorted();
 }

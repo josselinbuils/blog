@@ -1,5 +1,4 @@
-import type { Environment, hooks, Token } from 'prismjs';
-import Prism from 'prismjs';
+import Prism, { type Environment, type hooks, type Token } from 'prismjs';
 import 'prismjs/components/prism-css.min.js';
 import 'prismjs/components/prism-javascript.min.js';
 import 'prismjs/components/prism-json.min.js';
@@ -9,6 +8,7 @@ import 'prismjs/components/prism-markup-templating.min.js';
 import 'prismjs/components/prism-scss.min.js';
 import 'prismjs/components/prism-typescript.min.js';
 import 'prismjs/components/prism-yaml.min.js';
+
 import styles from './Hightlight.module.scss';
 
 export function highlightCode(code: string, language: string): string {
@@ -31,15 +31,6 @@ export function highlightCode(code: string, language: string): string {
   return highlighted.slice(-1) === '\n' ? `${highlighted} ` : highlighted;
 }
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
 function afterTokenizeHook(env: Environment): void {
   const tokens = env.tokens as (string | Token)[];
 
@@ -57,8 +48,17 @@ function afterTokenizeHook(env: Environment): void {
   });
 }
 
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 function removeHook(name: string, callback: hooks.HookCallback): void {
-  const callbacks = Prism.hooks.all[name];
+  const callbacks = Prism.hooks.all[name] ?? [];
   const callbackIndex = callbacks.indexOf(callback);
 
   if (callbackIndex !== -1) {
@@ -67,6 +67,9 @@ function removeHook(name: string, callback: hooks.HookCallback): void {
 }
 
 function wrapHook(env: Environment): void {
-  env.classes = (env.classes as string[]).slice(1).map((c) => styles[c]);
+  env.classes = (env.classes as string[])
+    .slice(1)
+    .map((c) => styles[c])
+    .filter((c) => c !== undefined);
   env.tag = 'i';
 }

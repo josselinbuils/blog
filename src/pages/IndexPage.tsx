@@ -1,9 +1,10 @@
 import type { FC } from 'react';
-import React from 'react';
-import type { BlogPost } from '../BlogPost';
-import { Page } from '../components/Page/Page';
-import { Posts } from '../components/Posts/Posts';
-import { getBlogPosts } from '../utils/getBlogPosts';
+
+import type { BlogPost } from '../BlogPost.ts';
+
+import { Page } from '../components/Page/Page.tsx';
+import { Posts } from '../components/Posts/Posts.tsx';
+import { getBlogPosts } from '../utils/getBlogPosts.ts';
 
 interface Props {
   posts: BlogPost[];
@@ -25,6 +26,6 @@ export async function getPageProps(): Promise<Props> {
   return { posts };
 }
 
-export async function getPageSlugs(): Promise<string[]> {
-  return [''];
+export function getPageSlugs(): Promise<string[]> {
+  return Promise.resolve(['']);
 }

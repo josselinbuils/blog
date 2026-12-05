@@ -1,5 +1,5 @@
 @use 'sass:math';
-@import '../../utils';
+@use '../../utils' as *;
 
 @mixin darkVariables {
   & {

@@ -1,8 +1,9 @@
 import type { FC } from 'react';
-import React from 'react';
-import type { BlogPost } from '../../BlogPost';
-import { withCSS } from '../CSSCollector/withCSS';
-import { Markdown } from '../Markdown/Markdown';
+
+import type { BlogPost } from '../../BlogPost.ts';
+
+import { Markdown } from '../Markdown/Markdown.tsx';
+import { withCSS } from '../withCSS/withCSS.tsx';
 import styles, { cssMetadata } from './Posts.module.scss';
 
 interface Props {

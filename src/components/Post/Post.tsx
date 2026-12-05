@@ -1,9 +1,10 @@
 import type { FC } from 'react';
-import React from 'react';
-import packageFile from '../../../package.json' assert { type: 'json' };
-import type { BlogPost } from '../../BlogPost';
-import { withCSS } from '../CSSCollector/withCSS';
-import { Markdown } from '../Markdown/Markdown';
+
+import type { BlogPost } from '../../BlogPost.ts';
+
+import packageFile from '../../../package.json' with { type: 'json' };
+import { Markdown } from '../Markdown/Markdown.tsx';
+import { withCSS } from '../withCSS/withCSS.tsx';
 import styles, { cssMetadata } from './Post.module.scss';
 
 export const Post: FC<Props> = withCSS(
