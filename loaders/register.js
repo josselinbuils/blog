@@ -9,11 +9,11 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import url from 'node:url';
+import { transformSync } from 'oxc-transform';
 import postcss from 'postcss';
 import localByDefault from 'postcss-modules-local-by-default';
 import scope from 'postcss-modules-scope';
 import * as sass from 'sass';
-import typescript from 'typescript';
 
 import paths from '../paths.json' with { type: 'json' };
 import { generateHash } from './generateHash.js';
@@ -113,18 +113,20 @@ export const cssMetadata = ${JSON.stringify({ css: `${root.toString()}\n`, id })
 
 /** @param {string} filePath */
 function compileTypeScript(filePath) {
-  try {
-    return typescript.transpileModule(fs.readFileSync(filePath, 'utf8'), {
-      compilerOptions: {
-        inlineSourceMap: true,
-        inlineSources: true,
-        jsx: typescript.JsxEmit.ReactJSX,
-        module: typescript.ModuleKind.ESNext,
-        target: typescript.ScriptTarget.ES2024,
-      },
-      fileName: filePath,
-    }).outputText;
-  } catch (error) {
-    throw new Error(`Unable to transpile ${filePath}`, { cause: error });
+  const { code, errors, map } = transformSync(
+    filePath,
+    fs.readFileSync(filePath, 'utf8'),
+    { sourcemap: true, target: 'es2024' },
+  );
+
+  if (errors.length > 0) {
+    throw new Error(
+      `Unable to transpile ${filePath}:\n${errors
+        .map(({ codeframe, message }) => codeframe ?? message)
+        .join('\n')}`,
+    );
   }
+  return `${code}//# sourceMappingURL=data:application/json;base64,${Buffer.from(
+    JSON.stringify(map),
+  ).toString('base64')}\n`;
 }
