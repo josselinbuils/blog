@@ -9,10 +9,8 @@
   "scripts": {
     "build": "node --import ./loaders/register.js ./scripts/build.ts",
     "dev": "node --import ./loaders/register.js --import ./loaders/registerHotReload.js ./scripts/startDevServer.ts",
-    "lint": "pnpm lint:code && pnpm lint:typings",
-    "lint:code": "oxlint --deny-warnings && eslint . --max-warnings=0",
-    "lint:fix": "oxlint --fix && eslint . --fix && pnpm lint:typings",
-    "lint:typings": "tsc",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "pre-commit": "exec-staged",
     "prepare": "husky"
   },
@@ -22,7 +20,6 @@
   "packageManager": "pnpm@12.26.0",
   "devDependencies": {
     "@eslint-react/eslint-plugin": "5.30.8",
-    "@eslint/js": "10.0.1",
     "@josselinbuils/exec-staged": "1.0.2",
     "@types/express": "5.0.6",
     "@types/html-minifier-terser": "7.0.2",
@@ -34,16 +31,13 @@
     "chokidar": "6.0.0",
     "classnames": "2.5.1",
     "dayjs": "1.11.23",
-    "eslint": "10.16.0",
-    "eslint-config-prettier": "10.1.9",
-    "eslint-plugin-oxlint": "1.96.0",
     "eslint-plugin-perfectionist": "5.14.0",
     "express": "5.3.0",
-    "globals": "17.15.0",
     "html-minifier-terser": "7.2.0",
     "husky": "9.1.7",
     "icss-utils": "5.1.0",
     "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "postcss": "8.5.34",
     "postcss-modules-local-by-default": "4.2.0",
     "postcss-modules-scope": "3.2.1",
@@ -56,7 +50,6 @@
     "remark-gfm": "4.0.1",
     "sass": "1.108.2",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0",
     "ws": "8.23.1"
   }
 }

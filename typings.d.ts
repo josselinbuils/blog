@@ -10,11 +10,11 @@ declare module '*.md' {
 
 // Set by loaders/registerHotReload.js, in development only. Only var adds a
 // property to globalThis.
-/* eslint-disable no-var */
+/* oxlint-disable no-var */
 declare var addFileParent:
   ((filePath: string, parentPath: string) => void) | undefined;
 declare var clearFileCache: ((filePath: string) => void) | undefined;
-/* eslint-enable no-var */
+/* oxlint-enable no-var */
 
 // The CSS Modules plugins used by loaders/register.js ship no types
 declare module 'icss-utils' {

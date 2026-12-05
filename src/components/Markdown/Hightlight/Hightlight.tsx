@@ -8,7 +8,7 @@ export const Highlight: FC<Props> = withCSS(
   ({ code, language }) => (
     <code
       className={styles.highlight}
-      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- Prism escapes the code
+      // oxlint-disable-next-line react/no-danger -- Prism escapes the code
       dangerouslySetInnerHTML={{ __html: highlightCode(code, language) }}
     />
   ),

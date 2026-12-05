@@ -29,7 +29,7 @@ export const Page: FC<Props> = withCSS(
           type="checkbox"
         />
         {/* oxlint-enable jsx-a11y/no-aria-hidden-on-focusable, jsx-a11y/role-has-required-aria-props */}
-        {/* eslint-disable-next-line @eslint-react/no-clone-element -- The theme toggle styles its next sibling */}
+        {/* oxlint-disable-next-line @eslint-react/no-clone-element -- The theme toggle styles its next sibling */}
         {cloneElement(child, {
           className: cn(child.props.className, styles.main),
         })}

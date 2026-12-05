@@ -45,7 +45,7 @@ export const HotReloadClient: FC = () => {
 
   return (
     <script
-      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- Static script
+      // oxlint-disable-next-line react/no-danger -- Static script
       dangerouslySetInnerHTML={{
         __html: `window.watchDevServer = ${watchDevServer.toString()};  window.watchDevServer();`,
       }}
