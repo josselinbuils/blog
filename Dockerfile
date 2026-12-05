@@ -12,7 +12,7 @@ WORKDIR /blog
 # Node.js 26 no longer ships Corepack. The version comes from packageManager.
 COPY package.json ./
 RUN npm install --global "$(node -p "require('./package.json').packageManager")"
-COPY .pnpmfile.mjs pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 # Lifecycle scripts are skipped: "prepare" runs husky, a dev dependency
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm-store
